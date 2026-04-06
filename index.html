@@ -1,0 +1,182 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Брейн-рінг: Історія України</title>
+<!-- СТИЛІ БЕЗ ЗМІН -->
+<style>
+/* (залишив твої стилі без змін) */
+</style>
+</head>
+
+<body>
+<div class="quiz">
+
+<!-- Команда 1 -->
+<div id="team1NameInput" class="name-input">
+    <h2>Назва Команди 1</h2>
+    <input id="team1Name" value="Жовто-блакитні">
+    <button onclick="startTeam(1)">Почати раунд</button>
+</div>
+
+<div id="team1" style="display:none;">
+    <div class="timer">⏱️ <span id="time1">00:00</span></div>
+    <h2 id="question1"></h2>
+    <div class="image-wrapper"><img id="image1"></div>
+    <div id="answers1"></div>
+    <button onclick="skip(1)">Пропустити</button>
+    <button onclick="finishTeam(1)">Завершити</button>
+</div>
+
+<!-- Команда 2 -->
+<div id="team2NameInput" class="name-input" style="display:none;">
+    <h2>Назва Команди 2</h2>
+    <input id="team2Name" value="Козаки">
+    <button onclick="startTeam(2)">Почати раунд</button>
+</div>
+
+<div id="team2" style="display:none;">
+    <div class="timer">⏱️ <span id="time2">00:00</span></div>
+    <h2 id="question2"></h2>
+    <div class="image-wrapper"><img id="image2"></div>
+    <div id="answers2"></div>
+    <button onclick="skip(2)">Пропустити</button>
+    <button onclick="finishTeam(2)">Завершити</button>
+</div>
+
+<div id="overallFinal"></div>
+
+</div>
+
+<script>
+// Всі питання (залиш як у тебе — 39)
+const questions = [...]; // ВСТАВ СВІ ПИТАННЯ ТУТ БЕЗ ЗМІН
+
+// 🔥 ГОЛОВНЕ: 2 команди
+let teamQuestions = [[], []];
+let teamNames = ["", ""];
+let scores = [0, 0];
+let indices = [0, 0];
+let startTimes = [null, null];
+let elapsedSeconds = [0, 0];
+let timers = [null, null];
+let currentTeam = 1;
+
+// перемішування
+function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+const shuffled = shuffleArray([...questions]);
+
+// ✅ по 13 питань
+teamQuestions[0] = shuffled.slice(0, 13);
+teamQuestions[1] = shuffled.slice(13, 26);
+
+function formatTime(sec) {
+    let m = Math.floor(sec / 60);
+    let s = sec % 60;
+    return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+}
+
+function loadQuestion() {
+    const list = teamQuestions[currentTeam - 1];
+    const i = indices[currentTeam - 1];
+
+    document.getElementById(`question${currentTeam}`).textContent = list[i].q;
+    document.getElementById(`image${currentTeam}`).src = list[i].image;
+
+    const div = document.getElementById(`answers${currentTeam}`);
+    div.innerHTML = "";
+
+    list[i].a.forEach((text, k) => {
+        const btn = document.createElement("button");
+        btn.textContent = text;
+        btn.onclick = () => checkAnswer(k);
+        div.appendChild(btn);
+    });
+}
+
+function checkAnswer(k) {
+    const list = teamQuestions[currentTeam - 1];
+    const i = indices[currentTeam - 1];
+
+    if (k === list[i].correct) scores[currentTeam - 1]++;
+
+    setTimeout(() => {
+        indices[currentTeam - 1]++;
+        if (indices[currentTeam - 1] < list.length) {
+            loadQuestion();
+        } else {
+            finishTeam(currentTeam);
+        }
+    }, 1000);
+}
+
+function skip(team) {
+    indices[team - 1]++;
+    if (indices[team - 1] < teamQuestions[team - 1].length) {
+        loadQuestion();
+    } else {
+        finishTeam(team);
+    }
+}
+
+function startTeam(team) {
+    teamNames[team - 1] = document.getElementById(`team${team}Name`).value;
+
+    document.getElementById(`team${team}NameInput`).style.display = "none";
+    document.getElementById(`team${team}`).style.display = "block";
+
+    currentTeam = team;
+    startTimes[team - 1] = Date.now();
+
+    loadQuestion();
+
+    timers[team - 1] = setInterval(() => {
+        const diff = Math.floor((Date.now() - startTimes[team - 1]) / 1000);
+        elapsedSeconds[team - 1] = diff;
+        document.getElementById(`time${team}`).textContent = formatTime(diff);
+    }, 1000);
+}
+
+function finishTeam(team) {
+    clearInterval(timers[team - 1]);
+
+    document.getElementById(`team${team}`).style.display = "none";
+
+    // 🔥 тільки 2 команди
+    if (team < 2) {
+        document.getElementById(`team2NameInput`).style.display = "block";
+    } else {
+        showFinalResults();
+    }
+}
+
+function showFinalResults() {
+    let results = [];
+
+    for (let t = 0; t < 2; t++) {
+        results.push({
+            name: teamNames[t],
+            score: scores[t],
+            time: elapsedSeconds[t]
+        });
+    }
+
+    results.sort((a, b) => b.score - a.score || a.time - b.time);
+
+    document.getElementById("overallFinal").innerHTML = `
+        <h2>🏆 Результат</h2>
+        <p>🥇 ${results[0].name} — ${results[0].score}</p>
+        <p>🥈 ${results[1].name} — ${results[1].score}</p>
+    `;
+}
+</script>
+
+</body>
+</html>
