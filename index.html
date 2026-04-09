@@ -209,7 +209,7 @@
     </div>
 
     <div id="team1" style="display:none;">
-        <div class="timer">⏱️ <span id="time1">00:00</span></div>
+        <div class="timer">⏱️ <span id="time1">00:30</span></div>
         <h2 id="question1"></h2>
         <div class="image-wrapper"><img id="image1" alt=""></div>
         <div class="answers" id="answers1"></div>
@@ -227,7 +227,7 @@
     </div>
 
     <div id="team2" style="display:none;">
-        <div class="timer">⏱️ <span id="time2">00:00</span></div>
+        <div class="timer">⏱️ <span id="time2">00:30</span></div>
         <h2 id="question2"></h2>
         <div class="image-wrapper"><img id="image2" alt=""></div>
         <div class="answers" id="answers2"></div>
@@ -286,13 +286,13 @@
     ];
 
     // -------------------- Глобальні змінні (тепер тільки 2 команди) --------------------
-    let teamQuestions = [[], []];         // по 13 питань для кожної команди
+    let teamQuestions = [[], []];         // по 10 питань для кожної команди
     let teamNames = ["", ""];
     let scores = [0, 0];
     let indices = [0, 0];
     let startTimes = [null, null];
     let elapsedSeconds = [0, 0];
-    let timers = [null, null];
+    let qTimers = [null, null];           // таймери на 30 секунд для кожного питання
 
     // -------------------- Перемішування і розподіл питань --------------------
     function shuffleArray(arr) {
@@ -303,16 +303,63 @@
         return arr;
     }
 
-    // Роздаємо по 13 питань кожній з 2 команд
+    // Роздаємо по 10 питань кожній з 2 команд
     const shuffled = shuffleArray([...questions]);
-    teamQuestions[0] = shuffled.slice(0, 13);
-    teamQuestions[1] = shuffled.slice(13, 26);
+    teamQuestions[0] = shuffled.slice(0, 10);
+    teamQuestions[1] = shuffled.slice(10, 20);
 
     // -------------------- Допоміжні функції --------------------
     function formatTime(sec) {
         let m = Math.floor(sec / 60);
         let s = sec % 60;
         return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+    // Таймер 30 секунд на питання
+    function startQuestionTimer(team) {
+        const idx = team - 1;
+        if (qTimers[idx]) {
+            clearInterval(qTimers[idx]);
+            qTimers[idx] = null;
+        }
+        let timeLeft = 30;
+        const timerEl = document.getElementById(`time${team}`);
+        timerEl.textContent = formatTime(timeLeft);
+
+        qTimers[idx] = setInterval(() => {
+            timeLeft--;
+            timerEl.textContent = formatTime(timeLeft);
+            if (timeLeft <= 0) {
+                clearInterval(qTimers[idx]);
+                qTimers[idx] = null;
+                handleTimeOut(team);
+            }
+        }, 1000);
+    }
+
+    // Обробка закінчення часу (автоскип без бала)
+    function handleTimeOut(team) {
+        const idx = team - 1;
+        const list = teamQuestions[idx];
+        const i = indices[idx];
+
+        // Вимикаємо кнопки
+        const div = document.getElementById(`answers${team}`);
+        if (div) {
+            const btns = div.children;
+            for (let j = 0; j < btns.length; j++) {
+                btns[j].disabled = true;
+            }
+        }
+
+        setTimeout(() => {
+            indices[idx]++;
+            if (indices[idx] < list.length) {
+                loadQuestion(team);
+            } else {
+                finishTeam(team);
+            }
+        }, 2000);
     }
 
     function loadQuestion(team) {
@@ -329,11 +376,21 @@
             btn.onclick = () => checkAnswer(team, k);
             div.appendChild(btn);
         });
+
+        // Запускаємо таймер 30 секунд на це питання
+        startQuestionTimer(team);
     }
 
     function checkAnswer(team, k) {
         const list = teamQuestions[team - 1];
         const i = indices[team - 1];
+
+        // Зупиняємо таймер питання
+        const idx = team - 1;
+        if (qTimers[idx]) {
+            clearInterval(qTimers[idx]);
+            qTimers[idx] = null;
+        }
 
         if (k === list[i].correct) scores[team - 1]++;
 
@@ -355,6 +412,11 @@
     }
 
     function skip(team) {
+        const idx = team - 1;
+        if (qTimers[idx]) {
+            clearInterval(qTimers[idx]);
+            qTimers[idx] = null;
+        }
         indices[team - 1]++;
         if (indices[team - 1] < teamQuestions[team - 1].length) {
             loadQuestion(team);
@@ -375,22 +437,17 @@
         startTimes[team - 1] = Date.now();
 
         loadQuestion(team);
-
-        if (timers[team - 1]) clearInterval(timers[team - 1]);
-        timers[team - 1] = setInterval(() => {
-            if (startTimes[team - 1]) {
-                const diff = Math.floor((Date.now() - startTimes[team - 1]) / 1000);
-                elapsedSeconds[team - 1] = diff;
-                document.getElementById(`time${team}`).textContent = formatTime(diff);
-            }
-        }, 1000);
     }
 
     function finishTeam(team) {
-        if (timers[team - 1]) {
-            clearInterval(timers[team - 1]);
-            timers[team - 1] = null;
+        // Зупиняємо таймер питання (якщо був)
+        const idx = team - 1;
+        if (qTimers[idx]) {
+            clearInterval(qTimers[idx]);
+            qTimers[idx] = null;
         }
+
+        // Фіксуємо загальний час раунду
         if (startTimes[team - 1]) {
             elapsedSeconds[team - 1] = Math.floor((Date.now() - startTimes[team - 1]) / 1000);
             startTimes[team - 1] = null;
@@ -426,7 +483,7 @@
                 <div class="place ${i === 0 ? 'first' : 'second'}">
                     <div class="medal">${medals[i]}</div>
                     <div class="team-name">${r.name}</div>
-                    <div class="stats">✅ ${r.score} / 13<br>⏱️ ${formatTime(r.time)}</div>
+                    <div class="stats">✅ ${r.score} / 10<br>⏱️ ${formatTime(r.time)}</div>
                 </div>
             `;
         }
